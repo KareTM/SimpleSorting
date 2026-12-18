@@ -1,0 +1,10 @@
+name: SimpleSorting
+version: '${project.version}'
+main: kare.simplesorting.SimpleSorting
+api-version: '26.3'
+authors: [ Kare ]
+description: Adds simple sorting by renaming hoppers.
+commands:
+  simplesort:
+    description: Shows the help guide or opens the in-game book.
+    usage: /simplesort [book | test <filter>]

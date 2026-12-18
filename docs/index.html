@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SimpleSorting · Kare’s Plugin Guides</title>
+<meta name="description" content="Turn a hopper into an item filter by giving it a name in an anvil: set up filters, copy example rules, and troubleshoot SimpleSorting.">
+<link rel="icon" href="assets/hopper.png" type="image/png">
+<!--
+  qwen_index.html — alternative layout of the SimpleSorting guide, made for side-by-side
+  comparison with the existing index.html. Same content, different design:
+  Minecraft GUI styling (raised grey panels, dirt backdrop, real button sprite from
+  MC Assets), self-hosted Pixelify Sans pixel font, light/dark themes via a toggle.
+-->
+<style>
+  /* Self-hosted Minecraft-style pixel font (OFL) for headings and UI chrome */
+  @font-face {
+    font-family: "Pixelify Sans";
+    src: url(assets/fonts/pixelify-sans.woff2) format("woff2");
+    font-weight: 400 700;
+    font-display: swap;
+  }
+
+  :root {
+    color-scheme: light;
+    --bg: #9a927e;        /* warm stone — the dirt tile sits on top of this */
+    --card: #efeee9;
+    --recipe-bg: #e3dfcf;   /* filter-example cards sit inside a section card — keep them distinguishable */
+    --ink: #26221b;
+    --muted: #5d5647;
+    --line: #ddd8c9;
+    --accent: #3e6b38;    /* muted grass green */
+    --code-bg: #eae6d8;
+    --font-pixel: "Pixelify Sans", system-ui, sans-serif;
+
+    /* Classic Minecraft GUI colours — the same in both themes, like the real game */
+    --mc-bevel-light: #ffffff;
+    --mc-bevel-dark: #555555;
+  }
+
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #16130e;        /* warm near-black */
+    --card: #24211a;
+    --recipe-bg: #37311f;   /* clearly lighter than the section card in dark mode */
+    --ink: #e9e5d8;
+    --muted: #a49c88;
+    --line: #3b362a;
+    --accent: #93c17e;    /* lighter green so links stay readable */
+    --code-bg: #332f24;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    max-width: 58rem;
+    margin: 0 auto;
+    padding: 2.5rem 1.25rem 4rem;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.65 system-ui, "Segoe UI", Roboto, sans-serif;
+  }
+
+  /* tiled dirt backdrop, like the classic Minecraft inventory screen */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: url(assets/dirt.png) repeat;
+    background-size: 48px 48px;   /* chunky 3x pixels */
+    image-rendering: pixelated;
+    opacity: .55;
+    pointer-events: none;
+  }
+  [data-theme="dark"] body::before { opacity: .5; filter: brightness(.45); }
+
+  /* skip link, visible on keyboard focus */
+  .skip {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    background: var(--card);
+    color: var(--ink);
+    padding: .4rem .8rem;
+    font-family: var(--font-pixel);
+    z-index: 10;
+  }
+  .skip:focus { left: .5rem; top: .5rem; }
+
+  h1, h2, h3 { font-family: var(--font-pixel); }
+  h1 { margin: 0 0 .3rem; font-size: 2.2rem; }
+  h2 { margin: 2rem 0 .8rem; padding-bottom: .35rem; font-size: 1.5rem; border-bottom: 2px solid var(--line); }
+  main > section > h2:first-child { margin-top: 0; }
+  h3 { margin: 0 0 .4rem; font-size: 1.06rem; }
+
+  /* Classic GUI panel: raised bevel with a dark 1px outline, like an inventory screen */
+  header, main > section {
+    background: var(--card);
+    border: 2px solid;
+    border-color: var(--mc-bevel-light) var(--mc-bevel-dark) var(--mc-bevel-dark) var(--mc-bevel-light);
+    outline: 2px solid rgba(0, 0, 0, .55);
+  }
+  header { padding: 1.1rem 1.25rem 1rem; margin-bottom: 1.5rem; }
+  main > section { padding: 1.25rem 1.4rem 1.4rem; margin-top: 1.5rem; }
+
+  header { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: .75rem; }
+  .tagline, .toc { grid-column: 1 / -1; }
+  .hero-row { display: flex; align-items: center; gap: .8rem; }
+  /* hopper.png is a flat 16x16 texture — 48px is an exact 3x, keep it crisp */
+  .hero-row img { width: 48px; height: 48px; image-rendering: pixelated; flex: none; }
+
+  .tagline { color: var(--muted); margin-top: 0; }
+
+  .toc { margin-top: 1rem; padding-top: .8rem; border-top: 1px solid var(--line); font-size: .95rem; font-family: var(--font-pixel); }
+  .toc a { text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+
+  /* Title splash — the yellow pulsing text on the main menu */
+  .splash {
+    display: inline-block;
+    margin-left: .6rem;
+    font-size: .95rem;
+    color: #ffff55;
+    text-shadow: 2px 2px 0 #3f3f10;
+    transform: rotate(-4deg);
+    cursor: pointer;
+    animation: splash-pulse .9s ease-in-out infinite alternate;
+    user-select: none;
+  }
+  @keyframes splash-pulse {
+    from { transform: rotate(-4deg) scale(1); }
+    to   { transform: rotate(-4deg) scale(1.08); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .splash { animation: none; }
+  }
+
+  a { color: var(--accent); }
+
+  code {
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: .9em;
+    background: var(--code-bg);
+    padding: .12em .45em;
+    border-radius: 3px;
+  }
+
+  /* Real Minecraft button sprite (200x20, MC Assets), 9-sliced at 2x for a chunky GUI look */
+  .theme-toggle {
+    grid-area: 1 / 2;
+    justify-self: end;
+    font-family: var(--font-pixel);
+    font-size: .95rem;
+    color: #fff;
+    text-shadow: 1px 1px 0 rgba(0, 0, 0, .6);
+    background-color: #6f6f6f;   /* fallback if the sprite is missing */
+    border-width: 6px;
+    border-style: solid;
+    border-color: transparent;
+    border-image-source: url(assets/gui-button.png);
+    border-image-slice: 3 fill;
+    border-image-width: 6px;
+    image-rendering: pixelated;
+    padding: .3rem .9rem;
+    cursor: pointer;
+  }
+  .theme-toggle:hover { filter: brightness(1.15); }
+  .theme-toggle:active { transform: translateY(1px); filter: brightness(.92); }
+
+  /* --- steps --------------------------------------------------------------- */
+
+  ol.steps { margin: .6rem 0; padding-left: 1.4rem; }
+  ol.steps li { margin-top: .55rem; }
+
+  /* Notes styled like an in-game tooltip: dark plate, purple border, white text */
+  .note {
+    display: inline-block;
+    margin: .4rem 0 0;
+    padding: .5rem .8rem;
+    background: rgba(16, 0, 16, .94);
+    border: 2px solid #5000ff;
+    color: #f0ecf8;
+    font-size: .9rem;
+    text-shadow: 1px 1px 0 #1a0a3a;
+  }
+  .note a { color: #a89bff; }
+  .note code { background: rgba(255, 255, 255, .12); }
+
+  /* --- filter example cards ------------------------------------------------- */
+
+  .filter-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+    gap: 1rem;
+    margin-top: .9rem;
+  }
+
+  .filter-example {
+    background: var(--recipe-bg);   /* sits inside a section card — keep it distinct */
+    border: 2px solid;   /* raised bevel: light top-left, dark bottom-right, like MC buttons */
+    border-color: var(--mc-bevel-light) var(--mc-bevel-dark) var(--mc-bevel-dark) var(--mc-bevel-light);
+    padding: .9rem 1rem 1rem;
+  }
+  .filter-example h3 { color: var(--ink); }
+
+  /* The filter code — presented like a Minecraft item-name tooltip plate:
+     the exact thing you type into the anvil. */
+  .filter-name {
+    display: inline-block;
+    margin: .2rem 0 .6rem;
+    padding: .3rem .6rem;
+    background: rgba(16, 0, 16, .94);
+    border: 2px solid #5000ff;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: .88rem;
+    color: #fff;
+    text-shadow: 1px 1px 0 #1a0a3a;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  /* the plate already provides the chip look — don't double up the inline code background */
+  .filter-name code { background: none; padding: 0; color: inherit; font-size: 1em; }
+
+  /* Passes / Stays pairs — two compact rows with colour-coded markers */
+  .filter-example dl { margin: .4rem 0 .6rem; font-size: .9rem; }
+  .filter-example dt { font-weight: 600; display: flex; align-items: baseline; gap: .4rem; margin-top: .35rem; }
+  .filter-example dt::before {
+    content: "";
+    flex: none;
+    width: .6rem;
+    height: .6rem;
+    border: 1px solid rgba(0, 0, 0, .55);
+    align-self: center;
+  }
+  .filter-example dt.pass::before { background: #3e6b38; }   /* grass green */
+  .filter-example dt.stay::before { background: #55524a; }   /* muted stone */
+  .filter-example dd { margin: .1rem 0 0 1rem; color: var(--muted); }
+  .filter-example > p:last-child { margin: .5rem 0 0; font-size: .92rem; }
+
+  /* --- troubleshooting ------------------------------------------------------ */
+
+  details {
+    margin-top: .8rem;
+    border: 2px solid;   /* inset bevel: reversed, like a sunken MC slot */
+    border-color: var(--mc-bevel-dark) var(--mc-bevel-light) var(--mc-bevel-light) var(--mc-bevel-dark);
+    background: var(--recipe-bg);
+  }
+  summary {
+    font-family: var(--font-pixel);
+    font-size: .98rem;
+    padding: .5rem .8rem;
+    cursor: pointer;
+    user-select: none;
+  }
+  summary::before { content: "+ "; color: var(--accent); }
+  details[open] summary::before { content: "− "; }
+  details[open] summary { border-bottom: 1px solid var(--line); }
+  details > p { margin: 0; padding: .7rem .9rem; }
+
+  footer {
+    margin-top: 3.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: .88rem;
+  }
+</style>
+<script>
+  // Apply the theme before first paint to avoid a flash: ?theme= override, then saved choice, then system.
+  try {
+    var q = new URLSearchParams(location.search).get("theme");
+    var t = localStorage.getItem("ss-theme");
+    document.documentElement.dataset.theme =
+      (q === "dark" || q === "light") ? q
+      : t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  } catch (e) {}
+</script>
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header>
+  <div class="hero-row">
+    <img src="assets/hopper.png" width="48" height="48" alt="">
+    <h1>SimpleSorting <span class="splash" id="splash" title="Click for another splash">Hoppers with taste!</span></h1>
+  </div>
+  <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle color theme">Dark mode</button>
+  <p class="tagline">Turn a hopper into an item filter by giving it a name in an anvil. Base command: <code>/simplesort</code></p>
+  <nav class="toc" aria-label="Guide sections">
+    <a href="#setup">Set up a filter</a> &nbsp;·&nbsp;
+    <a href="#rules">Filter examples</a> &nbsp;·&nbsp;
+    <a href="#troubleshoot">Troubleshooting</a>
+  </nav>
+</header>
+
+<main id="main">
+
+<!-- ============================ SETUP ============================ -->
+
+<section id="setup">
+  <h2>Set up a filter</h2>
+  <ol class="steps">
+    <li><strong>Name the hopper in an anvil.</strong> For an exact filter, use the item ID. Name it <code>iron_ingot</code> to accept iron ingots.</li>
+    <li><strong>Connect an input and output.</strong> Put an input chest above the named hopper and point the hopper’s spout into the destination chest.</li>
+    <li><strong>Test one of each item.</strong> Put an iron ingot and a piece of raw iron in the input. The ingot should reach the destination, and the raw iron should stay in the input.</li>
+  </ol>
+  <p class="note">The filter checks transfers into the named hopper. Items dropped directly onto it or placed in its inventory by hand bypass the rule, and items already inside can still flow out.</p>
+</section>
+
+<!-- ========================= FILTER EXAMPLES ======================== -->
+
+<section id="rules">
+  <h2>Filter examples</h2>
+  <p class="note">Copy the example into the hopper’s name. Rules run from left to right, and the first matching rule decides what happens. Put exclusions before any broader allow rule.</p>
+  <p class="note">Mixing exclusions with allows narrows a broader allow: <code>diamond*</code> also matches diamond blocks, so pair it with <code>!diamond_block</code> to keep blocks out while diamonds still pass. Note that once a filter contains an allow rule, items matching no rule are blocked.</p>
+
+  <div class="filter-grid">
+    <article class="filter-example">
+      <h3>Exact item</h3>
+      <p class="filter-name"><code>iron_ingot</code></p>
+      <dl>
+        <dt class="pass">Passes</dt><dd>Iron ingots</dd>
+        <dt class="stay">Stays in the input</dt><dd>Raw iron, iron blocks, gold ingots</dd>
+      </dl>
+      <p>Use the item ID, with underscores where needed.</p>
+    </article>
+
+    <article class="filter-example">
+      <h3>Item ID starts with</h3>
+      <p class="filter-name"><code>diamond*</code></p>
+      <dl>
+        <dt class="pass">Passes</dt><dd>Diamonds, diamond pickaxes, diamond blocks</dd>
+        <dt class="stay">Stays in the input</dt><dd>Iron pickaxes, emeralds</dd>
+      </dl>
+      <p>A trailing asterisk includes the exact word and anything that follows it.</p>
+    </article>
+
+    <article class="filter-example">
+      <h3>Item ID ends with</h3>
+      <p class="filter-name"><code>*_ingot</code></p>
+      <dl>
+        <dt class="pass">Passes</dt><dd>Iron, gold, copper, and netherite ingots</dd>
+        <dt class="stay">Stays in the input</dt><dd>Raw iron, gold nuggets, iron blocks</dd>
+      </dl>
+      <p>The underscore is part of the match. The ID must end in <code>_ingot</code>.</p>
+    </article>
+
+    <article class="filter-example">
+      <h3>Item ID contains</h3>
+      <p class="filter-name"><code>*oak*</code></p>
+      <dl>
+        <dt class="pass">Passes</dt><dd>Oak planks, dark oak logs, stripped oak logs</dd>
+        <dt class="stay">Stays in the input</dt><dd>Spruce logs, birch planks</dd>
+      </dl>
+      <p>Use <code>oak_*</code> if you only want IDs starting with <code>oak_</code>. That narrower rule leaves behind both dark oak and stripped oak logs.</p>
+    </article>
+
+    <article class="filter-example">
+      <h3>Use a Minecraft tag</h3>
+      <p class="filter-name"><code>#logs</code></p>
+      <dl>
+        <dt class="pass">Passes</dt><dd>Oak logs, dark oak logs, stripped oak logs</dd>
+        <dt class="stay">Stays in the input</dt><dd>Oak planks, sticks</dd>
+      </dl>
+      <p>A tag matches a group defined by Minecraft. Write <code>#logs</code> as shown, omitting the <code>minecraft:</code> prefix.</p>
+    </article>
+
+    <article class="filter-example">
+      <h3>Combine allowed items</h3>
+      <p class="filter-name"><code>diamond,emerald,*_ingot</code></p>
+      <dl>
+        <dt class="pass">Passes</dt><dd>Diamonds, emeralds, gold ingots</dd>
+        <dt class="stay">Stays in the input</dt><dd>Diamond blocks, gold nuggets</dd>
+      </dl>
+      <p>A match on any of these rules is enough. Separate rules with commas and leave out spaces.</p>
+    </article>
+
+    <article class="filter-example">
+      <h3>Exclude one item</h3>
+      <p class="filter-name"><code>!rotten_flesh</code></p>
+      <dl>
+        <dt class="pass">Passes</dt><dd>Bones, string, gunpowder</dd>
+        <dt class="stay">Stays in the input</dt><dd>Rotten flesh</dd>
+      </dl>
+      <p>With only this exclusion, other items can pass.</p>
+    </article>
+
+    <article class="filter-example">
+      <h3>Allow a group with an exception</h3>
+      <p class="filter-name"><code>!diamond_block,diamond*</code></p>
+      <dl>
+        <dt class="pass">Passes</dt><dd>Diamonds, diamond swords</dd>
+        <dt class="stay">Stays in the input</dt><dd>Diamond blocks, iron swords</dd>
+      </dl>
+      <p>Keep the block exclusion first. The reversed name <code>diamond*,!diamond_block</code> lets diamond blocks through because the first rule already accepts them.</p>
+    </article>
+
+    <article class="filter-example">
+      <h3>Match an enchantment level</h3>
+      <p class="filter-name"><code>&amp;fire_aspect_2</code></p>
+      <dl>
+        <dt class="pass">Passes</dt><dd>A sword with Fire Aspect II</dd>
+        <dt class="stay">Stays in the input</dt><dd>Fire Aspect I swords, unenchanted swords</dd>
+      </dl>
+      <p>Use an ampersand, the enchantment ID, and the level. Extra enchantments on a matching sword are allowed.</p>
+    </article>
+
+    <article class="filter-example">
+      <h3>Match an enchantment on gear or books</h3>
+      <p class="filter-name"><code>&amp;mending_1</code></p>
+      <dl>
+        <dt class="pass">Passes</dt><dd>A Mending I pickaxe or enchanted book</dd>
+        <dt class="stay">Stays in the input</dt><dd>An Unbreaking-only pickaxe, an ordinary book</dd>
+      </dl>
+      <p>The filter checks the actual enchantments on gear and the stored enchantments on enchanted books.</p>
+    </article>
+
+    <article class="filter-example">
+      <h3>Exclude one enchantment</h3>
+      <p class="filter-name"><code>&amp;!punch*</code></p>
+      <dl>
+        <dt class="pass">Passes</dt><dd>A bow with Power V and no Punch</dd>
+        <dt class="stay">Stays in the input</dt><dd>Bows with Punch, unenchanted bows</dd>
+      </dl>
+      <p>This enchantment exclusion requires the item to have at least one enchantment. A bow with both Power and Punch stays behind.</p>
+    </article>
+  </div>
+</section>
+
+<!-- ========================= TROUBLESHOOTING ======================== -->
+
+<section id="troubleshoot">
+  <h2>Troubleshooting</h2>
+  <p class="note">Hold an item and run <code>/simplesort test &lt;filter&gt;</code> to see whether it passes and which rule matched. For example, try <code>/simplesort test !diamond_block,diamond*</code> with a diamond block.</p>
+
+  <details><summary>Nothing passes through</summary>
+    <p>Turn off any redstone signal powering the hopper. Check that the hopper and its destination both have room for items. Use the item ID instead of the display name and remove spaces around commas. Try an exact name before combining rules.</p>
+  </details>
+  <details><summary>An item I meant to exclude got through</summary>
+    <p>Put the exclusion first and test with items in the input chest. If an earlier allow rule already accepted the item, a later exclusion never gets checked.</p>
+  </details>
+</section>
+
+</main>
+
+<footer>
+  <p>Unofficial Minecraft plugin guides. No affiliation with Mojang or Microsoft.</p>
+</footer>
+
+<script>
+  // Theme toggle: swap the data-theme attribute and remember the choice.
+  var root = document.documentElement;
+  var btn = document.getElementById("theme-toggle");
+
+  function paint(theme) {
+    root.dataset.theme = theme;
+    btn.textContent = theme === "dark" ? "Light mode" : "Dark mode";
+  }
+
+  // Sync the button label with whatever the head script already applied.
+  paint(root.dataset.theme || "light");
+
+  btn.addEventListener("click", function () {
+    var next = root.dataset.theme === "dark" ? "light" : "dark";
+    paint(next);
+    try { localStorage.setItem("ss-theme", next); } catch (e) {}
+  });
+
+  // Click the title splash to cycle through sorting/hopper-themed splash texts.
+  var splashes = [
+    "Hoppers with taste!",
+    "No more mixed chests!",
+    "Sort it out!",
+    "Raw iron stays out!",
+    "100% hopper-approved!",
+    "Now with tags!",
+    "Anvil time!",
+    "Funnel fun!",
+    "Don't filter straight through!",
+    "Right-click to sort!"
+  ];
+  var splashEl = document.getElementById("splash");
+  var splashIdx = 0;
+  splashEl.addEventListener("click", function () {
+    do { splashIdx = Math.floor(Math.random() * splashes.length); }
+    while (splashes[splashIdx] === splashEl.textContent && splashes.length > 1);
+    splashEl.textContent = splashes[splashIdx];
+  });
+</script>
+
+</body>
+</html>
